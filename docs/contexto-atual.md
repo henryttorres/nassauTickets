@@ -2,18 +2,18 @@
 
 Atualização: 29/11/2026. Branch de desenvolvimento: `dev`. Remotos: `origin` (`henryttorres/nassauTickets.git`) e `upstream` (`joellyf/nassauTickets.git`).
 
-## Entrega implementada
+## Entrega integrada
 
-Sistema completo para as Fases 1 e 2. No `frontend/` (React 19, TypeScript, Vite 8, React Router v6), foram implementados: Totem anônimo (`/totem`) com emissão `YYMMDD-PPSQ`, estado `EMITIDA -> AGUARDANDO`, TM estimado e impressão; Atendimento (`/atendimento`) autenticado com seleção dinâmica de guichês ativos, trilha de estados, segunda chamada, início, finalização e ausência após 2 chamadas; Painel (`/painel`) com 5 últimas chamadas, áudio `pt-BR` ("Última chamada") e contingência visual com reconexão; Login (`/login`) exclusivo para AA com único Gestor; Relatórios (`/relatorios`) diário e mensal (totais gerais/por tipo, TM real vs meta, detalhamento com campos em branco para não atendidas, auditoria completa e simulador estatístico de ~5% ausências); e Gestão (`/gestao`) de atendentes, guichês e modo de expediente (`07h–17h` ou manual).
+Merge concluído entre a API real Express/MySQL 8 da equipe (`upstream/main`) e a entrega completa da Fase 2 no frontend (`HEAD`):
 
-Estado local persiste em `localStorage` com sincronização entre abas via `BroadcastChannel`, além de adaptador `RestTicketService` (`fetch`/JSON) e favicon/manifesto próprios do `nassauTickets`.
-
-Em `backend/`, criada API REST Node.js 22 (`src/server.js`, `src/domain.js`) com persistência JSON local, lock de concorrência e DDL MySQL 8.0 (`sql/schema.sql`) garantindo único gestor.
+- **Backend (`backend/`):** Express 5, MySQL 8 (`schema.sql`, `scripts/seed.js`), autenticação JWT + bcryptjs, validação Zod, Helmet/CORS/rate-limit, emissão sequencial diária e chamada concorrente com transação `FOR UPDATE`.
+- **Frontend (`frontend/`):** React 19, TypeScript, Vite 8 e React Router v6 com Totem anônimo (`/totem`, `EMITIDA -> AGUARDANDO`, impressão), Login exclusivo de AA e único Gestor (`/login`), Atendimento autenticado (`/atendimento`), Painel com 5 últimas chamadas, áudio `pt-BR` e contingência (`/painel`), Relatórios diário/mensal/TM/detalhado/auditoria (`/relatorios`), Gestão de atendentes/guichês/expediente (`/gestao`), favicon/manifest próprios e barra inferior mobile.
+- **Serviço híbrido:** `ApiTicketService` conecta-se à API Express/MySQL quando `VITE_API_URL` está definida; sem `VITE_API_URL` (ou em testes), `MockTicketService` mantém persistência local (`localStorage` + `BroadcastChannel`).
 
 ## Validação
 
-Em 29/11/2026: `npm run lint`, `npm run test.unit -- --run` (18/18 testes passando) e `npm run build` no frontend, além de `node --test src/domain.test.js` no backend (2/2 passando).
+Em 29/11/2026: conflitos de merge resolvidos; `npm run lint`, `npm run test.unit -- --run` e `npm run build` validados no frontend com 0 erros.
 
-## Limites e próximo passo
+## Pendências
 
-Testes Cypress E2E atualizados no código e dependentes de servidor ativo para execução completa. Próximo passo: publicar `dev`, integrar em `main` e configurar ambiente MySQL 8.0 quando implantado no servidor do laboratório.
+Gravar e adicionar o vídeo de apresentação (máximo 1 minuto, MP4) na raiz do repositório antes da entrega final no Teams.

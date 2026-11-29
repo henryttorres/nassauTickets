@@ -3,17 +3,27 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "API REST em Node.js com suporte a Express e MySQL 8.0 para o sistema nassauTickets",
-  "engines": {
-    "node": ">=22.0.0"
-  },
+  "engines": { "node": ">=20 <25" },
   "scripts": {
-    "start": "node src/server.js",
-    "dev": "node --watch src/server.js",
-    "test": "node --test src/domain.test.js"
+    "dev": "nodemon server.js",
+    "start": "node server.js",
+    "check": "node --check server.js",
+    "test": "node --test"
   },
   "dependencies": {
-    "express": "^4.21.2",
-    "mysql2": "^3.12.0"
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.2",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.1.0",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "mysql2": "^3.15.0",
+    "pino": "^10.1.0",
+    "pino-http": "^11.0.0",
+    "zod": "^4.1.5"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.10"
   }
 }
