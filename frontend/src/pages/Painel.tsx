@@ -1,9 +1,15 @@
 import Heading from "../components/Heading";
-import { useTickets } from "../hooks/useTickets";
+import { TypeBadge } from "../components/StatusBadge";
+import { useCommand, useTickets } from "../hooks/useTickets";
+import { formatTime } from "../services/reportBuilder";
+import { ticketService } from "../services/ticketService";
 import { ticketTypes } from "../types/ticket";
+
 export default function Painel() {
-  const { calls } = useTickets();
+  const { calls, available } = useTickets();
+  const { busy, run } = useCommand();
   const latest = calls[0];
+
   return (
     <>
       <Heading
@@ -11,6 +17,27 @@ export default function Painel() {
         title="É a sua vez?"
         description="Acompanhe sua senha e dirija-se ao guichê indicado quando for chamado."
       />
+
+      {!available && (
+        <div className="panel-outage" role="alert">
+          <div>
+            <strong>Painel em contingência (conexão interrompida).</strong>
+            <span>
+              As informações abaixo podem estar desatualizadas até o
+              restabelecimento do servidor.
+            </span>
+          </div>
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy}
+            onClick={() => void run(() => ticketService.reconnect())}
+          >
+            {busy ? "Reconectando…" : "Tentar reconectar"}
+          </button>
+        </div>
+      )}
+
       <div className="panel-layout">
         <section className="call-display" aria-live="polite" aria-atomic="true">
           <p className="eyebrow">
@@ -19,7 +46,7 @@ export default function Painel() {
           {latest ? (
             <>
               <span className="call-type">
-                {ticketTypes[latest.type].title}
+                {ticketTypes[latest.type].title} · {formatTime(latest.at)}
               </span>
               <h2>{latest.ticketId}</h2>
               <div className="counter-display">
@@ -38,6 +65,7 @@ export default function Painel() {
             </div>
           )}
         </section>
+
         <section className="surface history">
           <h2>Últimas chamadas</h2>
           <p className="small muted">Até 5 chamadas realizadas</p>
@@ -50,11 +78,15 @@ export default function Painel() {
               {calls.map((call) => (
                 <li key={call.id}>
                   <div>
-                    <strong>{call.ticketId}</strong>
+                    <div className="history-title">
+                      <strong>{call.ticketId}</strong>
+                      <TypeBadge type={call.type} />
+                    </div>
                     <span>
                       {call.recall
                         ? "Última chamada"
-                        : ticketTypes[call.type].title}
+                        : ticketTypes[call.type].title}{" "}
+                      · {formatTime(call.at)}
                     </span>
                   </div>
                   <span className="history-counter">
@@ -66,9 +98,10 @@ export default function Painel() {
           )}
         </section>
       </div>
+
       <p className="panel-bottom muted small">
-        Por privacidade, o painel exibe apenas senhas e guichês. Nenhuma senha é
-        antecipada antes da chamada.
+        Por privacidade (LGPD), o painel exibe apenas senhas e guichês. Nenhuma
+        senha é antecipada antes da chamada.
       </p>
     </>
   );
