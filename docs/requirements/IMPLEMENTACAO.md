@@ -1,22 +1,14 @@
-# Decisões do primeiro incremento — 03/10/2026
+# Decisões de Implementação — Fases 1 e 2
 
-## Implementado no mock
+## Arquitetura Implementada
 
-- Numeração YYMMDD-PPSQ (SQ com três dígitos), sequência por tipo e data local do navegador. Limite de 999 por tipo/dia gera erro; próximo dia reinicia a contagem.
-- Estado EMITIDA é transitório na operação de emissão; a senha confirmada é registrada como AGUARDANDO.
-- Seleção global alterna uma SP com SE/SG; SE tem preferência sobre SG; FIFO dentro do tipo. Fila disponível é usada no fallback. Esta interpretação precisa de aceite do professor.
-- Três guichês demonstrativos, qualquer tipo em qualquer guichê. Guichê ocupado não recebe outra senha.
-- Atendimento pode começar na primeira ou segunda chamada. Terceira chamada é bloqueada. Ausência precisa de duas chamadas e confirmação humana; não há descarte aleatório de 5%.
-- O painel mostra cinco eventos de chamada, incluindo repetições; essa interpretação de histórico precisa ser confirmada. Não mostra a próxima senha.
-- Encerramento manual: bloqueia emissão/chamada, descarta fila e chamadas não iniciadas, permite finalizar atendimentos iniciados. DESCARTADA é extensão proposta ao diagrama do PDF.
-- Comandos assíncronos, estados de erro/carregamento, bloqueio de duplo clique e validação das transições no serviço. Áudio opcional informa serviço/senha/guichê e “Última chamada”.
+- **Frontend (`frontend/`):** React 19, TypeScript, Vite e React Router v6, estruturado em `types/`, `services/`, `hooks/`, `components/`, `pages/` e `theme/`.
+- **Persistência e Sincronização:** `MockTicketService` persiste em `localStorage` e sincroniza múltiplas abas via `BroadcastChannel` e eventos `storage`. Quando `VITE_API_URL` está configurada, `RestTicketService` consome a API REST (`fetch` + JSON).
+- **Backend (`backend/`):** API REST em Node.js LTS 22+ (`src/server.js`, `src/domain.js`) com DDL MySQL 8.0 (`sql/schema.sql`) e fallback JSON local.
 
-## Limites e pendências
+## Regras Consolidadas
 
-O mock não é servidor, nem substitui autenticação/autorização, idempotência remota ou transações. A execução sequencial de JavaScript impede duplicações nos testes desta instância; isso não comprova concorrência real entre clientes. Não há persistência ou estado compartilhado entre abas. Sessões muito longas não encerram automaticamente ao trocar o dia. O relógio e o expediente reais pertencem ao futuro backend.
-
-Login, gestor, cadastros, relatórios e auditoria consultável não estão implementados. Horários das operações são armazenados no mock para futura integração, mas não constituem trilha de auditoria com identidade autenticada. Os 5% de ausência precisam ser esclarecidos como cenário de simulação, sem afetar clientes arbitrariamente.
-
-## Contrato futuro
-
-A interface TicketService separa páginas do adaptador. Combinar com backend: emissão idempotente, chamada atômica, comandos de transição, snapshot do painel, sessão, relatórios e erros. O servidor deve validar todas as ações independentemente dos botões habilitados. Adicionar carregamento inicial, reconexão e eventos/polling quando existir API.
+- **Máquina de estados:** `EMITIDA -> AGUARDANDO -> CHAMADA -> [CHAMADA_NOVAMENTE] -> EM_ATENDIMENTO -> ATENDIDA`, ou `CHAMADA_NOVAMENTE -> NÃO_COMPARECEU`, e `DESCARTADA` no encerramento de expediente para senhas não iniciadas.
+- **Único Gestor:** garantido na camada de serviço (`MockTicketService` e `TicketDomainService`) e no DDL MySQL (`gestor_unico` gerado com índice `UNIQUE`).
+- **Relatórios:** `buildReports` separa claramente **Relatório Detalhado** (campos de atendimento e guichê vazios quando `status !== "ATENDIDA"`) de **Relatório de Auditoria** (com AA, guichê e horários das chamadas, início e fim).
+- **Simulação estatística:** `simulateBatch(20)` reproduz o padrão de ~5% de ausências após duas chamadas e distribuições de TM (`SP` 10–20 min, `SG` 2–8 min, `SE` 1 min em 95% e 5 min em 5%) para demonstração dos relatórios sem descartar clientes reais no fluxo manual.

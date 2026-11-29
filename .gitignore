@@ -1,21 +1,34 @@
-# --- REACT / IONIC (FRONTEND) ---
+# Dependências e artefatos Node.js
+node_modules/
 /frontend/node_modules/
 /frontend/dist/
 /frontend/build/
+/frontend/coverage/
 /frontend/.ionic/
 /frontend/.cache/
 /frontend/platforms/
 /frontend/plugins/
+/frontend/cypress/videos/
+/frontend/cypress/screenshots/
 
-# --- BACKEND / GERAL ---
+# Backend e ambientes virtuais
 /backend/node_modules/
+/backend/data/
+/backend/dist/
+/backend/__pycache__/
 /backend/pycache/
 /backend/venv/
-.env
 
-# --- EDITOR / SISTEMA OPERACIONAL ---
+# Variáveis de ambiente
+.env
+.env.*
+!.env.example
+
+# Editor, logs e sistema operacional
 .vscode/
 .DS_Store
 Thumbs.db
 *.log
-node_modules
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*

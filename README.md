@@ -1,82 +1,122 @@
 # nassauTickets
 
-Sistema de Controle de Atendimento para Laboratório de Análises Clínicas. Projeto acadêmico de Mobile Coding — Alta Performance.
+Sistema de Controle de Atendimento para um Laboratório de Análises Clínicas, desenvolvido como projeto acadêmico para gestão completa de emissão, priorização, chamada sonora/visual, operação de guichês, relatórios gerenciais e trilha de auditoria.
 
-## Estado desta entrega
+## Objetivo
 
-Frontend React demonstrativo: **Totem → Atendimento → Painel**, com emissão SP/SG/SE, seleção de próxima senha, segunda chamada, início, finalização e ausência confirmada. Há áudio opcional, histórico de cinco chamadas e controles para simular falha e encerramento.
+Organizar o fluxo de atendimento laboratorial entre três agentes definidos na especificação:
 
-**Limites:** dados fictícios em memória, compartilhados somente entre rotas da mesma aba. Recarregar apaga os dados. Não há autenticação, API, banco, sincronização entre dispositivos nem relatórios de gestor. O expediente é controlado manualmente na simulação; o relógio real ainda não bloqueia emissões. Não usar para atendimento real.
+- **AC (Agente Cliente):** interage anonimamente no Totem (`/totem`) para emitir senhas (`SP`, `SG`, `SE`) no padrão `YYMMDD-PPSQ` e acompanha as chamadas no Painel (`/painel`).
+- **AA (Agente Atendente):** autentica-se em `/login` para operar guichês em `/atendimento`, chamar a próxima senha respeitando a priorização, iniciar, chamar novamente ("Última chamada"), finalizar ou confirmar ausência após duas chamadas.
+- **AS (Agente Sistema):** centraliza a numeração diária por tipo, máquina de estados, regras de prioridade `[SP] -> [SE|SG]`, janela de expediente (`7h` às `17h`), proteção contra concorrência, relatórios diário/mensal e auditoria. Um único AA acumula o perfil de **Gestor** para acessar cadastros (`/gestao`) e relatórios (`/relatorios`).
 
-## Objetivo e arquitetura
+## Funcionalidades implementadas
 
-Organizar emissão, fila e atendimento com rastreabilidade e interface acessível. O cliente usa o totem anonimamente; o atendente opera o guichê; o painel apresenta chamadas efetivadas. Nesta versão, o acesso ao atendente é aberto para demonstração.
+- **Totem anônimo (`/totem`):** emissão de senhas `SP` (Prioritária), `SG` (Geral) e `SE` (Retirada de Exames) no formato `YYMMDD-PPSQ` com reinício diário da sequência de 3 dígitos, exibição de TM estimado, estado `EMITIDA -> AGUARDANDO` e impressão do comprovante.
+- **Atendimento operacional (`/atendimento`):** autenticação obrigatória de AA, seleção de guichê ativo, controle de estado da senha (`AGUARDANDO`, `CHAMADA`, `CHAMADA_NOVAMENTE`, `EM_ATENDIMENTO`, `ATENDIDA`, `NÃO_COMPARECEU`, `DESCARTADA`), confirmação de ausência somente após 2 chamadas e prevenção de duplo clique.
+- **Painel de chamadas (`/painel`):** destaque da senha atual, indicação explícita de **"Última chamada"**, histórico das 5 últimas chamadas efetivadas (nunca antecipa a próxima senha), áudio sintetizado opcional em `pt-BR` (`speechSynthesis`) e modo de contingência visual com botão de reconexão em falhas do backend.
+- **Login e perfis (`/login`):** autenticação exclusiva para AA, mantendo AC anônimo, com restrição estrita de um único atendente com perfil adicional de **Gestor**.
+- **Relatórios e desempenho (`/relatorios`):** visão **Diária** e **Mensal** com quantitativos gerais e por prioridade, cálculo de **Tempo Médio de Atendimento (TM)** comparado às referências do laboratório (`SP` 15±5 min, `SG` 5±3 min, `SE` 1 min [95%] / 5 min [5%]), espera em fila, produtividade por guichê/atendente, **Relatório Detalhado** (mantendo campos de atendimento e guichê em branco para não atendidas), **Relatório de Auditoria** completo e simulador de lote estatístico (~5% de ausências).
+- **Gestão e cadastros (`/gestao`):** cadastro e ativação/desativação de atendentes (garantindo único gestor), gestão dinâmica de guichês e controle de expediente (`Manual` ou automático pelo relógio `07h–17h`).
+- **Persistência e API REST:** armazenamento local sincronizado entre abas (`localStorage` + `BroadcastChannel`) no modo local e adaptador `RestTicketService` (`fetch` + JSON) preparado para o backend Node.js + MySQL 8.0.
 
-Componentes React → hooks de estado/comandos → interface de serviço → adaptador em memória. O backend futuro será responsável por autenticação, autorização, numeração, seleção atômica, persistência, expediente e auditoria. Sua tecnologia ainda será definida e justificada pela equipe entre as opções da atividade.
+## Tecnologias utilizadas
 
-## Tecnologias
+### Frontend (`frontend/`)
+- **React 19** + **TypeScript** + **Vite 8**
+- **React Router v6** (`react-router-dom`)
+- **CSS responsivo** próprio com tokens de alto contraste, navegação inferior mobile dedicada e suporte a impressão
+- Base **Ionic 9 / Capacitor 8** preservada no projeto
+- **Vitest**, **Testing Library**, **ESLint** e **Cypress**
 
-React 19, TypeScript, Vite, React Router, CSS responsivo, Vitest/Testing Library e Cypress. Dependências Ionic/Capacitor da base foram preservadas; as novas telas usam componentes React e HTML sem o contêiner de abas do template. Nenhuma dependência nova é necessária para este marco.
+### Backend e Banco de Dados (`backend/`)
+- **Node.js LTS 22+ (Express)** e **MySQL 8.0** (`backend/sql/schema.sql`), com persistência JSON local imediata para desenvolvimento sem banco externo.
+- **Justificativa técnica:** entre as opções da infraestrutura do laboratório (Node.js 22 com Express, Java 21 com Spring Boot ou Python 3.14 com Flask/FastAPI), adotou-se **Node.js LTS 22 com Express + MySQL 8.0** pela unificação da linguagem TypeScript/JavaScript entre frontend e backend, compartilhamento direto do modelo de domínio e máquina de estados, baixo consumo de memória em APIs I/O-bound e facilidade de execução local com `node src/server.js`.
+
+## Estrutura do repositório
+
+```text
+nassauTickets/
+├── backend/
+│   ├── sql/schema.sql       # DDL MySQL 8.0 (tabelas, índices e único gestor)
+│   ├── src/domain.js        # Regras de negócio, concorrência e estados
+│   ├── src/server.js        # API REST HTTP/JSON
+│   ├── src/domain.test.js   # Testes automatizados do backend
+│   └── package.json
+├── docs/
+│   ├── branding/            # Direção visual e identidade
+│   ├── mer/                 # Modelo Entidade-Relacionamento
+│   ├── mockups/             # Fluxos e capturas verificadas
+│   ├── models/uml/          # Máquina de estados e diagramas UML
+│   └── requirements/        # Requisitos RF/RNF, regras e decisões
+├── frontend/
+│   ├── public/              # Favicon vetorial/PNG e manifest PWA
+│   ├── src/components/      # Componentes reutilizáveis (AudioControl, Heading, StatusBadge)
+│   ├── src/hooks/           # Hooks de estado sincronizado e comandos
+│   ├── src/pages/           # Totem, Atendimento, Painel, Login, Relatórios, Gestão
+│   ├── src/services/        # TicketService, MockTicketService, RestTicketService, reportBuilder
+│   ├── src/theme/           # Estilos clínicos responsivos (desktop e mobile)
+│   └── src/types/           # Modelos e contratos TypeScript
+├── .gitignore
+├── LICENSE
+└── README.md
+```
 
 ## Instalação e execução
 
-Ambiente validado: Node.js 24.19.0 e npm 11.17.0. Usar versão compatível com os `engines` das dependências do lockfile; não confundir o runtime do frontend com a escolha futura do backend.
+### 1. Executar o frontend
 
 ```sh
-git clone --branch dev https://github.com/joellyf/nassauTickets.git
-cd nassauTickets/frontend
-npm ci
+cd frontend
+npm install
 npm run dev
 ```
 
-Abra o endereço impresso pelo Vite, normalmente http://localhost:5173. Todas as instruções npm partem de `frontend/`. Não há variáveis de ambiente, credenciais ou serviços externos necessários para o mock.
+Acesse o endereço exibido pelo Vite (por padrão `http://localhost:5173`).
+
+Comandos de validação do frontend:
 
 ```sh
-npm run build
 npm run lint
 npm run test.unit -- --run
-npm run preview
+npm run build
 ```
 
-Para testar com Cypress, deixe `npm run dev` ativo e execute `npm run test.e2e` em outro terminal. Caso use outra porta, configure `--config baseUrl=http://127.0.0.1:5174`. A primeira execução do Cypress pode exigir download do navegador de testes.
+### 2. Executar o backend (opcional — modo API REST)
 
-Rotas: `/totem`, `/atendimento`, `/painel`. Em hospedagem estática futura, configurar fallback das rotas para `index.html`.
+Em outro terminal:
 
-## Demonstração em uma aba
+```sh
+cd backend
+npm start
+```
 
-1. No Totem, emita uma senha SP e anote o número. Volte ao início para emitir SG/SE.
-2. Abra Atendimento, escolha o guichê e chame a próxima senha.
-3. Abra Painel para ver número, guichê e histórico. A próxima senha nunca é antecipada.
-4. Volte ao Atendimento, use Chamar novamente e confira “Última chamada” no Painel.
-5. Inicie/finalize ou confirme ausência depois da segunda chamada.
-6. Em “Controles da simulação”, teste falha do serviço ou encerramento. O encerramento descarta senhas não iniciadas; reabrir não recupera senhas descartadas.
-7. Opcionalmente, ative o áudio no rodapé antes de chamar; ele acompanha as novas chamadas desta aba. Disponibilidade de voz depende do navegador/sistema.
+Para conectar o frontend diretamente ao backend REST, configure a variável de ambiente `VITE_API_URL=http://localhost:3001` em `frontend/.env` antes de iniciar o Vite. Para executar os testes do backend:
 
-## Documentação
+```sh
+cd backend
+npm test
+```
 
-- [Requisitos do professor e dúvidas](docs/requirements/REQUISITOS.md)
-- [Decisões e escopo implementado](docs/requirements/IMPLEMENTACAO.md)
-- [Guia visual](docs/branding/README.md)
-- [Mockups e protótipo](docs/mockups/README.md)
-- [Máquina de estados](docs/models/uml/estados.md)
-- [MER proposto](docs/mer/README.md)
-- [Contexto para continuidade](docs/contexto-atual.md)
+### Credenciais de demonstração
 
-## Branches e contribuição
+| Usuário | Senha | Perfil | Acesso |
+| :--- | :--- | :--- | :--- |
+| `gestor` | `123456` | AA + Gestor único | Atendimento, Relatórios e Gestão |
+| `atendente1` | `123456` | Agente Atendente (AA) | Atendimento no guichê |
+| `atendente2` | `123456` | Agente Atendente (AA) | Atendimento no guichê |
 
-Desenvolver em `dev`. Enviar commits pequenos e descritivos em português, revisar e integrar `dev` em `main` por merge ao concluir o marco combinado. Não reescrever o histórico da equipe. O histórico deve demonstrar esse fluxo conforme a atividade.
+## Branches e fluxo Git
 
-Repositório da equipe: https://github.com/joellyf/nassauTickets. Contribuições pelo fork de Henry devem ter `joellyf:dev` como destino do PR. A entrega acadêmica será a URL pública da equipe no Teams. A proposta de marco não equivale a uma porcentagem oficial sem os critérios do professor.
-
-## Próximas entregas
-
-Login real, único gestor e cadastros; integração REST; relatórios diário/mensal e auditoria persistente; concorrência transacional; atualização entre dispositivos; horários controlados pelo servidor; revisão das regras ambíguas com professor; avaliação completa de acessibilidade e desempenho.
+- **`dev`**: branch principal de desenvolvimento, com commits pequenos e descritivos em português.
+- **`main`**: branch estável integrada a partir de `dev` via merge ao final das entregas.
 
 ## Licença
 
-MIT, conforme [LICENSE](LICENSE).
+Projeto licenciado sob a licença MIT. Consulte o arquivo [LICENSE](LICENSE).
 
 ## Membros
+
 | Nome | Matrícula | Papel |
 | :--- | :--- | :--- |
 | joelly fernanda | 01781734 | Scrum Master |

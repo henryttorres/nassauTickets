@@ -1,39 +1,51 @@
-# MER inicial — proposta para revisão com backend
+# MER — Banco de Dados MySQL 8.0
 
-Não há banco implementado. Validar este modelo com a equipe, inclusive estratégia de sequência diária, autorização e auditoria.
+O script DDL completo encontra-se em [backend/sql/schema.sql](../../backend/sql/schema.sql).
 
 ```mermaid
 erDiagram
-    ATENDENTE ||--o{ EVENTO_ATENDIMENTO : executa
-    GUICHE ||--o{ EVENTO_ATENDIMENTO : recebe
-    SENHA ||--o{ EVENTO_ATENDIMENTO : registra
-    ATENDENTE {
-        bigint id PK
-        string nome
-        string login UK
-        string senha_hash
+    ATENDENTES ||--o{ SENHAS : atende
+    GUICHES ||--o{ SENHAS : recebe
+    SENHAS ||--o{ EVENTOS_ATENDIMENTO : registra
+    ATENDENTES ||--o{ EVENTOS_ATENDIMENTO : executa
+    GUICHES ||--o{ EVENTOS_ATENDIMENTO : vincula
+
+    ATENDENTES {
+        varchar id PK
+        varchar nome
+        varchar login UK
+        varchar matricula
+        varchar senha_hash
         boolean gestor
-    }
-    GUICHE {
-        bigint id PK
-        string identificacao UK
+        tinyint gestor_unico UK
         boolean ativo
     }
-    SENHA {
-        bigint id PK
-        string numero UK
-        string tipo
-        string estado
-        datetime emitida_em
+    GUICHES {
+        int id PK
+        varchar identificacao UK
+        boolean ativo
     }
-    EVENTO_ATENDIMENTO {
+    SENHAS {
+        varchar id PK
+        enum tipo
+        enum estado
+        int guiche_id FK
+        varchar atendente_id FK
+        datetime emitida_em
+        datetime primeira_chamada_em
+        datetime segunda_chamada_em
+        datetime iniciada_em
+        datetime finalizada_em
+        int duracao_efetiva_seg
+    }
+    EVENTOS_ATENDIMENTO {
         bigint id PK
-        bigint senha_id FK
-        bigint atendente_id FK
-        bigint guiche_id FK
-        string acao
+        varchar senha_id FK
+        varchar atendente_id FK
+        int guiche_id FK
+        varchar estado_resultante
         datetime ocorrido_em
     }
 ```
 
-Cliente permanece anônimo. Eventos propostos: chamada, segunda chamada, início, fim, ausência e descarte. Evento automático de descarte pode não ter atendente/guichê. A restrição de único gestor e o algoritmo atômico de numeração/fila precisam de desenho no backend; o diagrama não os resolve sozinho.
+A coluna gerada `gestor_unico` com restrição `UNIQUE` assegura em nível de banco de dados que exista no máximo um agente atendente com perfil adicional de gestor.

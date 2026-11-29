@@ -1,15 +1,18 @@
 import { useRef, useState, useSyncExternalStore } from "react";
 import { ticketService } from "../services/ticketService";
+
 export function useTickets() {
   return useSyncExternalStore(
     ticketService.subscribe,
     ticketService.getSnapshot,
   );
 }
+
 export function useCommand() {
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
   async function run<T>(
     command: () => Promise<T>,
     success?: (value: T) => void,
@@ -32,5 +35,10 @@ export function useCommand() {
       setBusy(false);
     }
   }
-  return { busy, error, run };
+
+  function clearError() {
+    setError("");
+  }
+
+  return { busy, error, run, clearError };
 }
