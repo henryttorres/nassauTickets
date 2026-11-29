@@ -1,52 +1,40 @@
-# Matriz de requisitos do frontend
+# Matriz de Requisitos e Regras de Negócio — nassauTickets
 
-Fonte: “Atividade — Projeto nassauTickets”, páginas indicadas abaixo. Requisitos são extraídos do enunciado; soluções e critérios abaixo detalham o escopo completo. Consulte IMPLEMENTACAO.md para o estado do incremento; a matriz não representa conclusão integral.
+Fonte: especificações **Controle de Atendimento** (Fase 1) e **Atividade — Projeto nassauTickets** (Fase 2).
 
-## Funcionalidades e aceite
+## Requisitos Funcionais (RF)
 
-| ID | Exigência e fonte | Interface / responsabilidade | Critério de aceite proposto |
-|---|---|---|---|
-| RF01 | Cliente anônimo; SP, SG e SE (pp. 3–4, 6) | Totem + API | Escolher um dos três tipos; confirmar senha retornada pela API; não solicitar identificação pessoal |
-| RF02 | Padrão `YYMMDD-PPSQ`; SQ tem três dígitos, por tipo, reinício diário (p. 4) | API gera; totem apresenta | Exemplo para 03/10/2026: `261003-SP001`; sequência independente para SG e SE |
-| RF03 | Alternância `[SP] → [SE|SG]` e fallback (p. 4) | Backend seleciona; atendente solicita | Cenários de filas cheias e vazias validados após resolver as ambiguidades abaixo |
-| RF04 | Qualquer guichê atende qualquer tipo (p. 4) | Atendente + API | Operador de um guichê consegue atender SP, SG e SE |
-| RF05 | Chamar, iniciar, finalizar e chamar novamente (p. 5) | Atendente | Botões seguem o estado retornado pelo servidor; ações inválidas não são aceitas pelo backend |
-| RF06 | Ausência após duas chamadas (pp. 4–5) | Atendente + API | Registrar primeira e segunda chamadas; marcar `NÃO_COMPARECEU` conforme regra de confirmação a definir |
-| RF07 | Expediente 7h–17h; concluir iniciados; descartar fila ao encerrar (p. 4) | API + telas | Aviso de encerramento; atendimento iniciado continua até conclusão; destino das senhas restantes registrado |
-| RF08 | Cinco últimas senhas chamadas; não mostrar próxima (p. 5) | Painel | Exibir somente chamadas efetivadas; nunca antecipar a fila; informar guichê |
-| RF09 | Máquina de estados (p. 5) | Tipos compartilhados + API | Exibir estados e transições permitidas; finalizar só atendimento iniciado |
-| RF10 | Relatórios diário e mensal (pp. 5–6) | Gestor | Totais emitidos/atendidos, totais por tipo, detalhe, tempo médio e auditoria com filtros de período |
-| RF11 | Detalhamento de senhas (pp. 5–6) | Relatórios | Número, tipo, emissão, atendimento e guichê; campos de atendimento vazios para não atendidas |
-| RF12 | Auditoria (p. 6) | Backend registra; gestor consulta | Atendente, guichê, senha e horários das duas chamadas, início e fim |
-| RF13 | Login de atendente; um atendente também gestor (p. 6) | Login e autorização | Totem anônimo; relatórios/cadastros restritos ao gestor também na API |
-| RF14 | Cadastros sob responsabilidade do gestor (p. 6) | Gestão | Entidades e operações precisam ser confirmadas no documento-base |
-| RF15 | Áudio com prioridade, senha e guichê; repetição com “Última chamada” (p. 6) | Painel | Cada chamada produz indicação visual e áudio; segunda chamada inclui a indicação exigida |
-| RF16 | Concorrência entre atendentes (p. 6) | Backend transacional + frontend | Duas solicitações simultâneas não reservam a mesma senha para guichês diferentes |
-| RF17 | Falhas do backend/banco (p. 6) | Todas as telas | Mensagem clara de indisponibilidade; estado desatualizado identificado; nenhuma emissão fictícia |
-| RF18 | Proposta para acompanhar desempenho (p. 6) | Gestão | Definir indicadores e fórmula de tempo médio; diferenciar tempo em fila e tempo de atendimento |
+| ID | Descrição | Rota / Camada | Status |
+| :--- | :--- | :--- | :--- |
+| RF01 | Emissão anônima pelo cliente (AC) para `SP`, `SG` e `SE` sem solicitar dados pessoais | `/totem` | Atendido |
+| RF02 | Numeração `YYMMDD-PPSQ` com sequência de 3 dígitos por tipo e reinício diário | `TicketService` / API | Atendido |
+| RF03 | Priorização `[SP] -> [SE\|SG]` alternada com fallback automático e FIFO por tipo | `TicketService` / API | Atendido |
+| RF04 | Qualquer guichê ativo atende qualquer tipo de senha (`SP`, `SG`, `SE`) | `/atendimento`, `/gestao` | Atendido |
+| RF05 | Operações do atendente: chamar próxima, iniciar, chamar novamente, finalizar | `/atendimento` | Atendido |
+| RF06 | Registrar `NÃO_COMPARECEU` somente após duas chamadas sem comparecimento | `/atendimento` | Atendido |
+| RF07 | Expediente `07h–17h`, conclusão de iniciados e descarte da fila não iniciada | `TicketService` / `/gestao` | Atendido |
+| RF08 | Painel com as 5 últimas chamadas efetivadas, sem exibir próxima senha | `/painel` | Atendido |
+| RF09 | Máquina de estados (`EMITIDA`, `AGUARDANDO`, `CHAMADA`, `CHAMADA_NOVAMENTE`, `EM_ATENDIMENTO`, `ATENDIDA`, `NÃO_COMPARECEU`) + `DESCARTADA` | `TicketService` / `domain.js` | Atendido |
+| RF10 | Relatórios diário e mensal (totais gerais, por tipo, TM, detalhado e auditoria) | `/relatorios` | Atendido |
+| RF11 | Relatório detalhado deixando atendimento e guichê em branco para não atendidas | `/relatorios` | Atendido |
+| RF12 | Relatório de auditoria com AA, guichê, senha, 1ª/2ª chamada, início e fim | `/relatorios` | Atendido |
+| RF13 | Login exclusivo para AA e um único AA com perfil adicional de Gestor | `/login`, `RequireAuth` | Atendido |
+| RF14 | Cadastros de atendentes e guichês sob responsabilidade do Gestor único | `/gestao` | Atendido |
+| RF15 | Áudio de chamada (`pt-BR`) com prioridade, senha, guichê e prefixo "Última chamada" | `AudioControl` | Atendido |
+| RF16 | Tratamento de concorrência entre atendentes sem duplicidade de senha | Mutex em `TicketService` e `domain.js` | Atendido |
+| RF17 | Contingência visual no frontend e painel quando backend/banco falhar | `App.tsx`, `Painel.tsx` | Atendido |
+| RF18 | Indicadores de desempenho (TM observado vs meta, espera, conclusão, produtividade) | `/relatorios` | Atendido |
 
-## Requisitos transversais
+## Requisitos Não Funcionais (RNF) e Legislação
 
-| Tema | Origem | Proposta verificável |
-|---|---|---|
-| Acessibilidade | p. 3 | Foco visível, navegação por teclado, rótulos acessíveis, contraste medido, alvos de toque amplos e avisos que não dependem só de cor/áudio |
-| Segurança e LGPD | p. 3 | Totem/painel sem dados pessoais; API autoriza operações; nenhuma credencial no repositório; retenção e acesso à auditoria definidos pela equipe |
-| Disponibilidade | pp. 3, 6 | Avisar perda de conexão, oferecer reconexão e reconciliar o estado após retorno |
-| Desempenho | pp. 3, 6 | Medir tempo entre comando, confirmação e atualização do painel; estabelecer metas com equipe/professor, sem inventá-las como exigência |
-| Concorrência e auditoria | pp. 3, 6 | Garantias no servidor; frontend bloqueia duplo clique, mas isso não substitui atomicidade ou idempotência |
-| Organização React | pp. 7–8 | Componentes, páginas e serviços separados; estado, eventos, efeitos, listas, formulários e consumo assíncrono REST demonstráveis |
+- **Segurança e LGPD:** AC permanece anônimo no totem e painel; autenticação baseada em usuário/senha para AA; senhas nunca expostas em snapshots públicos ou relatórios; autorização estrita por papel (`GESTOR` único).
+- **Disponibilidade:** aviso imediato de indisponibilidade, preservação do último estado exibido no painel e botão de reconexão sem bloquear a leitura da tela.
+- **Auditoria e Concorrência:** registro cronológico de transições (`transitions`), serialização atômica por fila de exclusão mútua e restrição de guichê ocupado.
+- **Desempenho e Acessibilidade:** interface responsiva (mobile e desktop), foco visível, `aria-live`, rótulos claros, navegação inferior mobile confortável e contraste >= 4,5:1.
 
-## Pontos que precisam de decisão
+## Casos de Uso Principais
 
-1. **Referência disponível:** trabalhar com o PDF da atividade e confirmar com o professor os detalhes que ele não resolve; outro documento não é pré-requisito para começar.
-2. **Prioridade:** a fórmula indica alternância SP/não-SP, mas o texto sobre “a cada novo atendimento” permite outra leitura. Proposta provisória: alternar globalmente uma SP com uma SE, ou SG se não houver SE; dentro do tipo, FIFO. Validar fallback, reinício diário da alternância e comportamento com vários guichês.
-3. **Estados:** o diagrama coloca `CHAMADA_NOVAMENTE` antes de `EM_ATENDIMENTO`, embora o cliente possa chegar na primeira chamada. Proposta: permitir `CHAMADA → EM_ATENDIMENTO` e `CHAMADA → CHAMADA_NOVAMENTE → EM_ATENDIMENTO` ou `NÃO_COMPARECEU`.
-4. **Ausência de cerca de 5%:** esclarecer se é cenário de simulação/teste. Não descartar aleatoriamente clientes reais nem marcar ausência antes das chamadas.
-5. **Encerramento:** definir se a emissão é bloqueada exatamente às 17h, como tratar uma senha chamada mas não iniciada e qual estado representa descarte. `DESCARTADA` seria proposta adicional, não estado explicitamente listado no diagrama.
-6. **Segunda chamada:** definir quem confirma ausência e eventual tempo de espera; não existe prazo de tolerância informado.
-7. **Painel:** confirmar se a segunda chamada ocupa outra posição no histórico das cinco últimas ou atualiza a mesma senha. Confirmar necessidade de impressão do ticket; ela não está explicitamente exigida no PDF fornecido.
-8. **Gestão:** confirmar cadastros exigidos, associação atendente–guichê e regras de sessão. Não criar perfis de gestor ilimitados contra a previsão de um único atendente gestor.
-9. **Numeração e relógio:** definir fuso oficial, fonte do horário, tratamento após 999 senhas por tipo e exclusividade da sequência no servidor.
-10. **Tempo médio:** definir população, fórmula e limites de período; proposta: média de `finalização − início` das senhas atendidas no período.
-
-Essas pendências não impedem a organização das rotas, componentes, estados visuais e serviços simulados. Impedem tratar as regras propostas como especificação final.
+- **UC01 — Emitir Senha (AC):** cliente escolhe `SP`, `SG` ou `SE` no Totem, sistema gera `YYMMDD-PPSQ`, passa por `EMITIDA -> AGUARDANDO` e exibe comprovante.
+- **UC02 — Autenticar Operador (AA/Gestor):** atendente informa credenciais; sistema valida perfil e libera guichê (e `/relatorios`/`/gestao` apenas para o único Gestor).
+- **UC03 — Chamar e Atender Senha (AA):** operador chama próxima senha, aciona painel/áudio, pode repetir com "Última chamada", inicia atendimento e finaliza ou confirma ausência.
+- **UC04 — Consultar Relatórios e Gerenciar Cadastros (Gestor):** gestor filtra período diário/mensal, analisa TM e auditoria, e mantém atendentes e guichês.

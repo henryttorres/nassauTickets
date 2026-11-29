@@ -1,23 +1,19 @@
 # Contexto atual — nassauTickets
 
-Atualização: 03/10/2026. Frente: frontend. Branch de desenvolvimento: dev. Repositório da equipe: joellyf/nassauTickets; origin local é o fork henryttorres, upstream é a equipe.
+Atualização: 29/11/2026. Branch de desenvolvimento: `dev`. Remotos: `origin` (`henryttorres/nassauTickets.git`) e `upstream` (`joellyf/nassauTickets.git`).
 
 ## Entrega implementada
 
-React/TypeScript/Vite: rotas Totem, Atendimento e Painel, serviço em memória e interface de serviço separada. Emite SP/SG/SE com sequência por tipo/data; alterna SP e SE/SG com FIFO por tipo; opera três guichês; permite chamada, repetição, início, finalização e ausência confirmada após duas chamadas. Painel mostra cinco eventos efetivados. Áudio opcional e simulação de indisponibilidade/encerramento.
+Sistema completo para as Fases 1 e 2. No `frontend/` (React 19, TypeScript, Vite 8, React Router v6), foram implementados: Totem anônimo (`/totem`) com emissão `YYMMDD-PPSQ`, estado `EMITIDA -> AGUARDANDO`, TM estimado e impressão; Atendimento (`/atendimento`) autenticado com seleção dinâmica de guichês ativos, trilha de estados, segunda chamada, início, finalização e ausência após 2 chamadas; Painel (`/painel`) com 5 últimas chamadas, áudio `pt-BR` ("Última chamada") e contingência visual com reconexão; Login (`/login`) exclusivo para AA com único Gestor; Relatórios (`/relatorios`) diário e mensal (totais gerais/por tipo, TM real vs meta, detalhamento com campos em branco para não atendidas, auditoria completa e simulador estatístico de ~5% ausências); e Gestão (`/gestao`) de atendentes, guichês e modo de expediente (`07h–17h` ou manual).
 
-Layout claro/verde, responsivo; foco visível, rótulos e zoom habilitado. Exemplos Tab1/2/3 removidos; dependências Ionic preservadas sem importação nas telas novas.
+Estado local persiste em `localStorage` com sincronização entre abas via `BroadcastChannel`, além de adaptador `RestTicketService` (`fetch`/JSON) e favicon/manifesto próprios do `nassauTickets`.
 
-README mantém Membros e inclui execução. Requisitos, decisões, identidade, capturas, MER proposto e estados UML em docs/. AGENTS.md orienta contexto enxuto.
-
-## Limites
-
-Mock restrito a uma aba; recarga perde dados. Sem backend, login, autorização, persistência, relatórios ou sincronização entre dispositivos. Expediente manual, não governado pelo relógio real. Interpretações provisórias: alternância, eventos repetidos no painel e descarte de chamadas não iniciadas. Aproximadamente 5% de ausência ainda exige esclarecimento; não implementado como descarte aleatório.
+Em `backend/`, criada API REST Node.js 22 (`src/server.js`, `src/domain.js`) com persistência JSON local, lock de concorrência e DDL MySQL 8.0 (`sql/schema.sql`) garantindo único gestor.
 
 ## Validação
 
-Build/lint e testes registrados em validacao-2026-10-03.md. Fluxo também verificado no Chrome; capturas reais em mockups/. Não presumir servidor aberto em nova sessão. Conferir Git antes de qualquer alteração e usar histórico para confirmar commits/publicação.
+Em 29/11/2026: `npm run lint`, `npm run test.unit -- --run` (18/18 testes passando) e `npm run build` no frontend, além de `node --test src/domain.test.js` no backend (2/2 passando).
 
-## Próximo passo
+## Limites e próximo passo
 
-Responsável pelo backend e contrato REST a definir; confirmar regras com professor, prototipar login/gestão/relatórios e integrar autenticação/concorrência reais. Meta semanal de 40% ainda depende de critério da disciplina, não equivale a percentual comprovado.
+Testes Cypress E2E atualizados no código e dependentes de servidor ativo para execução completa. Próximo passo: publicar `dev`, integrar em `main` e configurar ambiente MySQL 8.0 quando implantado no servidor do laboratório.
