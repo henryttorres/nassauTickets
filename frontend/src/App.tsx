@@ -102,7 +102,6 @@ function Shell() {
           <NavLink to="/relatorios">Relatórios</NavLink>
           <NavLink to="/gestao">Gestão</NavLink>
         </nav>
-
         <div className="header-right">
           {currentUser ? (
             <div className="session-pill">
@@ -124,15 +123,15 @@ function Shell() {
           )}
           <span className={`connection ${available ? "" : "offline"}`}>
             <i aria-hidden="true" />
-            {available ? "Sistema ativo" : "Indisponível"}
+            {available ? "Sistema online" : "Indisponível"}
           </span>
         </div>
       </header>
 
       <div className="demo-bar">
         <span>
-          <b>nassauTickets</b> · Persistência local sincronizada entre abas ·
-          Expediente {scheduleMode === "clock" ? "automático (7h–17h)" : "manual"}
+          <b>nassauTickets</b> · Persistência sincronizada · Expediente{" "}
+          {scheduleMode === "clock" ? "automático (7h–17h)" : "manual"}
         </span>
         <details>
           <summary>Controles da simulação</summary>
@@ -188,7 +187,6 @@ function Shell() {
           </div>
         </details>
       </div>
-
       {!available && (
         <div className="outage" role="alert">
           Serviço indisponível. Os dados exibidos podem estar desatualizados.
@@ -241,7 +239,7 @@ function Shell() {
       <footer className="app-footer">
         <span>nassauTickets / Controle de Atendimento Laboratorial.</span>
         <AudioControl />
-        <span>Projeto acadêmico · React + TypeScript</span>
+        <span>Projeto acadêmico · React + TypeScript · API MySQL</span>
       </footer>
 
       <nav className="mobile-nav" aria-label="Navegação rápida mobile">

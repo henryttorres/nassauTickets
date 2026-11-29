@@ -1,4 +1,3 @@
-import { RestTicketService } from "./restTicketService";
 import { buildReports, getTodayDateKey, toLocalDateKey } from "./reportBuilder";
 import type {
   Attendant,
@@ -775,7 +774,8 @@ export class MockTicketService implements TicketService {
           activeAttendants[index % activeAttendants.length] ??
           this.attendants[0];
 
-        const isAbsent = index === count - 1 || (index > 0 && index < absentCount);
+        const isAbsent =
+          index === count - 1 || (index > 0 && index < absentCount);
 
         if (isAbsent) {
           const secondCallAt = new Date(
@@ -889,6 +889,237 @@ export class MockTicketService implements TicketService {
   }
 }
 
+export class ApiTicketService implements TicketService {
+  private fallback = new MockTicketService(() => new Date(), 0, {
+    persist: true,
+  });
+  private state: Snapshot;
+  private listeners = new Set<() => void>();
+  private token: string | null = null;
+
+  constructor(
+    private readonly apiRoot = "http://localhost:3001/api",
+    private readonly pollMs = 2000,
+  ) {
+    this.state = {
+      ...this.fallback.getSnapshot(),
+      available: true,
+      open: true,
+    };
+    if (typeof window !== "undefined") {
+      this.token = window.sessionStorage.getItem("nassautickets:token");
+      void this.refresh();
+      window.setInterval(() => {
+        void this.refresh();
+      }, this.pollMs);
+    }
+  }
+
+  getSnapshot = () => this.state;
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  private emit(patch: Partial<Snapshot>) {
+    this.state = {
+      ...this.state,
+      ...patch,
+      withinHours: isWithinBusinessHours(new Date()),
+    };
+    this.listeners.forEach((listener) => listener());
+  }
+
+  private async request<T>(path: string, init?: RequestInit): Promise<T> {
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    if (this.token) {
+      headers.Authorization = `Bearer ${this.token}`;
+    }
+    const response = await fetch(`${this.apiRoot}${path}`, {
+      ...init,
+      headers: {
+        ...headers,
+        ...(init?.headers ?? {}),
+      },
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(
+        payload?.error ?? payload?.message ?? "Operação indisponível.",
+      );
+    }
+    return payload as T;
+  }
+
+  private async refresh() {
+    try {
+      const snapshot = await this.request<Partial<Snapshot>>("/tickets/snapshot");
+      this.emit({
+        tickets: snapshot.tickets ?? [],
+        calls: snapshot.calls ?? [],
+        available: snapshot.available ?? true,
+        open: snapshot.open ?? true,
+      });
+    } catch {
+      this.emit({
+        available: false,
+      });
+    }
+  }
+
+  async issue(type: TicketType): Promise<Ticket> {
+    const ticket = await this.request<Ticket>("/tickets/emissao", {
+      method: "POST",
+      body: JSON.stringify({ tipo: type }),
+    });
+    await this.refresh();
+    return ticket;
+  }
+
+  async callNext(counter: number): Promise<Ticket> {
+    const attendantNumericId = Number(this.state.currentUser?.id) || 1;
+    const ticket = await this.request<Ticket>("/tickets/chamar-proximo", {
+      method: "POST",
+      body: JSON.stringify({
+        guiche_id: counter,
+        atendente_id: attendantNumericId,
+      }),
+    });
+    await this.refresh();
+    return ticket;
+  }
+
+  async act(id: string, action: TicketAction): Promise<Ticket> {
+    const match = this.state.tickets.find((ticket) => ticket.id === id);
+    const databaseId = match?.databaseId ?? Number(id);
+    if (!Number.isFinite(databaseId) || databaseId <= 0) {
+      throw new Error("Senha não encontrada.");
+    }
+    const attendantNumericId = Number(this.state.currentUser?.id) || 1;
+    const ticket = await this.request<Ticket>(`/tickets/${databaseId}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ acao: action, atendente_id: attendantNumericId }),
+    });
+    await this.refresh();
+    return ticket;
+  }
+
+  async login(username: string, password: string): Promise<Attendant> {
+    try {
+      const email = username.includes("@")
+        ? username
+        : `${username.trim().toLowerCase()}@nassau.com`;
+      const res = await this.request<{
+        token?: string;
+        user?: { id?: number | string; nome?: string; name?: string; email?: string; perfil?: string; role?: string };
+      }>("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email, senha: password, password }),
+      });
+      if (res.token && typeof window !== "undefined") {
+        this.token = res.token;
+        window.sessionStorage.setItem("nassautickets:token", res.token);
+      }
+      const role =
+        (res.user?.perfil ?? res.user?.role ?? "").toUpperCase() === "GESTOR"
+          ? "GESTOR"
+          : "ATENDENTE";
+      const profile: Attendant = {
+        id: String(res.user?.id ?? "1"),
+        name: res.user?.nome ?? res.user?.name ?? username,
+        username: username.trim().toLowerCase(),
+        registration: "API",
+        role,
+        active: true,
+      };
+      this.emit({ currentUser: profile });
+      return profile;
+    } catch {
+      const localUser = await this.fallback.login(username, password);
+      this.emit({
+        currentUser: localUser,
+        attendants: this.fallback.getSnapshot().attendants,
+      });
+      return localUser;
+    }
+  }
+
+  async logout(): Promise<void> {
+    this.token = null;
+    if (typeof window !== "undefined") {
+      window.sessionStorage.removeItem("nassautickets:token");
+    }
+    await this.fallback.logout();
+    this.emit({ currentUser: null });
+  }
+
+  async createAttendant(input: CreateAttendantInput): Promise<Attendant> {
+    const created = await this.fallback.createAttendant(input);
+    this.emit({ attendants: this.fallback.getSnapshot().attendants });
+    return created;
+  }
+
+  async toggleAttendant(id: string): Promise<Attendant> {
+    const updated = await this.fallback.toggleAttendant(id);
+    this.emit({ attendants: this.fallback.getSnapshot().attendants });
+    return updated;
+  }
+
+  async createCounter(label?: string): Promise<CounterConfig> {
+    const created = await this.fallback.createCounter(label);
+    this.emit({ counters: this.fallback.getSnapshot().counters });
+    return created;
+  }
+
+  async toggleCounter(id: number): Promise<CounterConfig> {
+    const updated = await this.fallback.toggleCounter(id);
+    this.emit({ counters: this.fallback.getSnapshot().counters });
+    return updated;
+  }
+
+  getReports = (
+    period: ReportPeriod,
+    referenceDate: string = getTodayDateKey(),
+  ): ReportBundle => {
+    return buildReports(this.state.tickets, period, referenceDate);
+  };
+
+  async simulateBatch(count = 20): Promise<Ticket[]> {
+    const created = await this.fallback.simulateBatch(count);
+    this.emit({
+      tickets: [...this.state.tickets, ...created],
+      calls: this.fallback.getSnapshot().calls,
+    });
+    return created;
+  }
+
+  setAvailable = (available: boolean) => {
+    this.emit({ available });
+  };
+
+  setOpen = (open: boolean) => {
+    this.emit({ open });
+  };
+
+  setScheduleMode = (scheduleMode: ScheduleMode) => {
+    this.emit({ scheduleMode });
+  };
+
+  async reconnect(): Promise<void> {
+    await this.refresh();
+  }
+
+  resetDemo = () => {
+    this.fallback.resetDemo();
+    void this.refresh();
+  };
+}
+
 const envMeta =
   typeof import.meta !== "undefined"
     ? (import.meta as unknown as {
@@ -899,9 +1130,14 @@ const envMeta =
 const isTestEnv = envMeta?.MODE === "test";
 const apiUrl = envMeta?.VITE_API_URL?.trim();
 
+function normalizeApiRoot(raw: string): string {
+  const clean = raw.replace(/\/$/, "");
+  return clean.endsWith("/api") ? clean : `${clean}/api`;
+}
+
 export const ticketService: TicketService =
   !isTestEnv && apiUrl
-    ? new RestTicketService(apiUrl.replace(/\/$/, ""))
+    ? new ApiTicketService(normalizeApiRoot(apiUrl))
     : new MockTicketService(() => new Date(), 140, {
         persist: !isTestEnv,
       });
